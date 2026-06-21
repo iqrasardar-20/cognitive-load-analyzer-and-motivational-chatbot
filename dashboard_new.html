@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Cognitive Load Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .nav-links {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .nav-links a, .logout-btn {
+            color: white;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.3s;
+        }
+        .nav-links a:hover, .logout-btn:hover, .nav-links a.active {
+            background: rgba(255,255,255,0.2);
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .welcome-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 2rem;
+            border-radius: 20px;
+            color: white;
+            margin-bottom: 2rem;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.1);
+            padding: 1.5rem;
+            border-radius: 15px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+        }
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .action-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .action-card:hover {
+            transform: translateY(-5px);
+        }
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .chart-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .chart-card h3 {
+            margin-bottom: 1rem;
+            color: #333;
+            text-align: center;
+        }
+        canvas {
+            max-height: 300px;
+            width: 100% !important;
+        }
+        .section {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        th {
+            background: #f5f7fa;
+        }
+        .load-low { background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 20px; display: inline-block; }
+        .load-moderate { background: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 20px; display: inline-block; }
+        .load-high { background: #f8d7da; color: #721c24; padding: 4px 8px; border-radius: 20px; display: inline-block; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            max-width: 500px;
+            width: 90%;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 10px 0;
+        }
+        button {
+            cursor: pointer;
+        }
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            .navbar { flex-direction: column; gap: 1rem; }
+            .charts-section { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div style="font-size: 1.5rem;">🧠 Cognitive Load Analyzer</div>
+        <div class="nav-links">
+            <a href="/dashboard" class="active">Dashboard</a>
+            <a href="/study-timer">Study Timer</a>
+            <a href="/voice-chatbot">AI Chatbot</a>
+            <a href="/report">Reports</a>
+            <a href="/about">About</a>
+            <a href="/logout" class="logout-btn">🚪 Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="welcome-section">
+            <h1>Welcome, {{ current_user.username }}! 👋</h1>
+            <p>Track your cognitive load and optimize your study sessions</p>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number">{{ total_sessions }}</div>
+                    <div>Study Sessions</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ avg_focus }}/10</div>
+                    <div>Avg Focus Score</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ avg_cognitive_load }}%</div>
+                    <div>Avg Cognitive Load</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="quick-actions">
+            <div class="action-card" onclick="location.href='/study-timer'">
+                <div style="font-size: 2.5rem;">⏱️</div>
+                <h3>Study Timer</h3>
+                <p>Track your focus and study duration</p>
+            </div>
+            <div class="action-card" onclick="showModal()">
+                <div style="font-size: 2.5rem;">📊</div>
+                <h3>Cognitive Assessment</h3>
+                <p>Evaluate your current cognitive load</p>
+            </div>
+            <div class="action-card" onclick="location.href='/voice-chatbot'">
+                <div style="font-size: 2.5rem;">🤖</div>
+                <h3>AI Assistant</h3>
+                <p>Get motivational support</p>
+            </div>
+            <div class="action-card" onclick="location.href='/report'">
+                <div style="font-size: 2.5rem;">📄</div>
+                <h3>Generate Report</h3>
+                <p>Download detailed PDF report</p>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-section">
+            <div class="chart-card">
+                <h3>📈 Cognitive Load Trend</h3>
+                <canvas id="loadChart"></canvas>
+                <p id="loadMsg" style="text-align:center; color:#999; margin-top:1rem;"></p>
+            </div>
+            <div class="chart-card">
+                <h3>🎯 Focus Score Trend</h3>
+                <canvas id="focusChart"></canvas>
+                <p id="focusMsg" style="text-align:center; color:#999; margin-top:1rem;"></p>
+            </div>
+        </div>
+
+        <!-- Recent Sessions Table -->
+        <div class="section">
+            <h2>📚 Recent Study Sessions</h2>
+            <table>
+                <thead>
+                    <tr><th>Subject</th><th>Duration</th><th>Focus Score</th><th>Date</th></tr>
+                </thead>
+                <tbody>
+                    {% for session in recent_sessions %}
+                    <tr>
+                        <td>{{ session.subject }}</td>
+                        <td>{{ session.duration_minutes }} min</td>
+                        <td>{{ session.focus_score }}/10</td>
+                        <td>{{ session.completed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="text-align: center;">⚠️ No study sessions yet. Use the Study Timer!</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Cognitive Load History -->
+        <div class="section">
+            <h2>📈 Cognitive Load History</h2>
+            <table>
+                <thead>
+                    <tr><th>Mental Effort</th><th>Frustration</th><th>Performance</th><th>Load Score</th><th>Date</th></tr>
+                </thead>
+                <tbody>
+                    {% for assessment in assessments %}
+                    <tr>
+                        <td>{{ assessment.mental_effort }}/10</td>
+                        <td>{{ assessment.frustration_level }}/10</td>
+                        <td>{{ assessment.performance_score }}%</td>
+                        <td>
+                            <span class="load-{% if assessment.cognitive_load_score < 40 %}low{% elif assessment.cognitive_load_score < 70 %}moderate{% else %}high{% endif %}">
+                                {{ assessment.cognitive_load_score }}%
+                            </span>
+                        </td>
+                        <td>{{ assessment.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" style="text-align: center;">⚠️ No assessments yet. Click "Cognitive Assessment"!</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Assessment Modal -->
+    <div id="assessmentModal" class="modal">
+        <div class="modal-content">
+            <h2>🧠 Cognitive Load Assessment</h2>
+            <div class="form-group">
+                <label>Mental Effort (1-10): <span id="mentalVal">5</span></label>
+                <input type="range" id="mental" min="1" max="10" value="5" oninput="mentalVal.innerText=this.value">
+            </div>
+            <div class="form-group">
+                <label>Frustration Level (1-10): <span id="frustVal">5</span></label>
+                <input type="range" id="frust" min="1" max="10" value="5" oninput="frustVal.innerText=this.value">
+            </div>
+            <div class="form-group">
+                <label>Performance Score (0-100%): <span id="perfVal">70</span></label>
+                <input type="range" id="perf" min="0" max="100" value="70" oninput="perfVal.innerText=this.value">
+            </div>
+            <div class="form-group">
+                <label>Notes:</label>
+                <textarea id="notes" rows="2" style="width:100%; padding:0.5rem; border:1px solid #ddd; border-radius:8px;"></textarea>
+            </div>
+            <div style="display:flex; gap:1rem; justify-content:flex-end; margin-top:1rem;">
+                <button onclick="closeModal()" style="padding:0.5rem 1rem; background:#ccc; border:none; border-radius:8px;">Cancel</button>
+                <button onclick="submitAssessment()" style="padding:0.5rem 1rem; background:#667eea; color:white; border:none; border-radius:8px;">Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get data from server-side
+        {% if assessments %}
+        const loadScores = [{% for a in assessments %}{{ a.cognitive_load_score }}{% if not loop.last %},{% endif %}{% endfor %}];
+        const loadLabels = [{% for a in assessments %}'{{ a.created_at.strftime("%m/%d") }}'{% if not loop.last %},{% endif %}{% endfor %}];
+        {% else %}
+        const loadScores = [];
+        const loadLabels = [];
+        {% endif %}
+
+        {% if recent_sessions %}
+        const focusScores = [{% for s in recent_sessions %}{{ s.focus_score }}{% if not loop.last %},{% endif %}{% endfor %}];
+        const focusLabels = [{% for s in recent_sessions %}'{{ s.completed_at.strftime("%m/%d") }}'{% if not loop.last %},{% endif %}{% endfor %}];
+        {% else %}
+        const focusScores = [];
+        const focusLabels = [];
+        {% endif %}
+
+        // Cognitive Load Chart
+        const loadCtx = document.getElementById('loadChart').getContext('2d');
+        if (loadScores.length > 0) {
+            new Chart(loadCtx, {
+                type: 'line',
+                data: {
+                    labels: loadLabels,
+                    datasets: [{
+                        label: 'Cognitive Load (%)',
+                        data: loadScores,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.raw}%` } }
+                    }
+                }
+            });
+        } else {
+            document.getElementById('loadMsg').innerText = 'No data yet. Take a cognitive assessment!';
+        }
+
+        // Focus Score Chart
+        const focusCtx = document.getElementById('focusChart').getContext('2d');
+        if (focusScores.length > 0) {
+            new Chart(focusCtx, {
+                type: 'bar',
+                data: {
+                    labels: focusLabels,
+                    datasets: [{
+                        label: 'Focus Score (/10)',
+                        data: focusScores,
+                        backgroundColor: '#764ba2',
+                        borderRadius: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.raw}/10` } }
+                    }
+                }
+            });
+        } else {
+            document.getElementById('focusMsg').innerText = 'No data yet. Complete a study session!';
+        }
+
+        function showModal() {
+            document.getElementById('assessmentModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('assessmentModal').style.display = 'none';
+        }
+
+        async function submitAssessment() {
+            const mental = document.getElementById('mental').value;
+            const frust = document.getElementById('frust').value;
+            const perf = document.getElementById('perf').value;
+            const notes = document.getElementById('notes').value;
+
+            const response = await fetch('/api/assess-cognitive-load', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mental_effort: mental,
+                    frustration: frust,
+                    performance: perf,
+                    notes: notes
+                })
+            });
+
+            const data = await response.json();
+            alert(`✅ Cognitive Load Score: ${data.cognitive_load}%`);
+            location.reload();
+        }
+
+        window.onclick = function(event) {
+            if (event.target === document.getElementById('assessmentModal')) {
+                closeModal();
+            }
+        }
+    </script>
+</body>
+</html>

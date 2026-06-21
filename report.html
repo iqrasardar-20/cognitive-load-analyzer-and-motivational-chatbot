@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Cognitive Load Analyzer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .navbar {
+            background: rgba(26, 26, 46, 0.95);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .nav-links { display: flex; gap: 1rem; }
+        .nav-links a, .logout-btn {
+            color: white;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+        .nav-links a:hover, .logout-btn:hover { background: rgba(255,255,255,0.1); }
+        .container { max-width: 800px; margin: 0 auto; padding: 2rem; }
+        .report-card {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            text-align: center;
+        }
+        h2 { margin-bottom: 1rem; color: #333; }
+        p { color: #666; margin-bottom: 2rem; }
+        .report-options {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+        .report-btn {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+        .report-btn:hover { transform: translateY(-2px); }
+        .btn-daily { background: #ff9800; color: white; }
+        .btn-weekly { background: #4CAF50; color: white; }
+        .btn-monthly { background: #2196F3; color: white; }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+            display: none;
+        }
+        .download-link {
+            color: #155724;
+            font-weight: bold;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+            display: none;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 1rem;
+            color: white;
+            text-decoration: none;
+            background: rgba(255,255,255,0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+        @media (max-width: 768px) {
+            .report-options { flex-direction: column; }
+            .container { padding: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div style="font-size: 1.5rem;">🧠 Cognitive Load Analyzer</div>
+        <div class="nav-links">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/study-timer">Study Timer</a>
+            <a href="/voice-chatbot">AI Chatbot</a>
+            <a href="/report" style="background:rgba(255,255,255,0.2);">Reports</a>
+            <a href="/logout" class="logout-btn">🚪 Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="report-card">
+            <h2>📄 Generate Performance Report</h2>
+            <p>Get detailed PDF report of your study progress and cognitive load analysis</p>
+
+            <div class="report-options">
+                <button class="report-btn btn-daily" onclick="generateReport('daily')">📅 Daily Report</button>
+                <button class="report-btn btn-weekly" onclick="generateReport('weekly')">📊 Weekly Report</button>
+                <button class="report-btn btn-monthly" onclick="generateReport('monthly')">📈 Monthly Report</button>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Generating your report...</p>
+            </div>
+
+            <div class="success-message" id="successMsg">
+                ✅ Report generated successfully!
+                <a href="#" id="downloadLink" class="download-link" onclick="downloadReport()">Click here to download PDF</a>
+            </div>
+
+            <div class="error-message" id="errorMsg">
+                ❌ Error generating report. Please try again.
+            </div>
+        </div>
+        <a href="/dashboard" class="back-link">← Back to Dashboard</a>
+    </div>
+
+    <script>
+        let lastReportUrl = '';
+
+        async function generateReport(type) {
+            const loading = document.getElementById('loading');
+            const successMsg = document.getElementById('successMsg');
+            const errorMsg = document.getElementById('errorMsg');
+
+            loading.style.display = 'block';
+            successMsg.style.display = 'none';
+            errorMsg.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/generate-report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: type })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    lastReportUrl = data.report_url;
+                    successMsg.style.display = 'block';
+                } else {
+                    errorMsg.style.display = 'block';
+                    errorMsg.innerHTML = '❌ Error: ' + (data.error || 'Could not generate report');
+                }
+            } catch (error) {
+                errorMsg.style.display = 'block';
+                errorMsg.innerHTML = '❌ Error: ' + error.message;
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        function downloadReport() {
+            if (lastReportUrl) {
+                window.open('/download/' + lastReportUrl, '_blank');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Voice Chatbot - Cognitive Load Analyzer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .navbar {
+            background: rgba(26, 26, 46, 0.95);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .nav-links a, .logout-btn {
+            color: white;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+        .nav-links a:hover, .logout-btn:hover { background: rgba(255,255,255,0.2); }
+        .container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
+        .chat-container {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            height: 70vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            padding: 1rem;
+            text-align: center;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            background: #f5f7fa;
+        }
+        .message { margin-bottom: 1rem; display: flex; align-items: flex-start; gap: 8px; }
+        .user-message { justify-content: flex-end; }
+        .bot-message { justify-content: flex-start; }
+        .message-content {
+            max-width: 70%;
+            padding: 0.75rem 1rem;
+            border-radius: 15px;
+        }
+        .user-message .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .bot-message .message-content {
+            background: white;
+            color: #333;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .speak-btn {
+            background: #667eea;
+            border: none;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            cursor: pointer;
+            font-size: 14px;
+            color: white;
+            transition: all 0.3s;
+        }
+        .speak-btn:hover { transform: scale(1.1); background: #764ba2; }
+        .chat-input-area {
+            padding: 1rem;
+            background: white;
+            display: flex;
+            gap: 0.5rem;
+            border-top: 1px solid #ddd;
+        }
+        .chat-input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            font-size: 1rem;
+        }
+        .chat-input:focus { outline: none; border-color: #667eea; }
+        .voice-btn, .send-btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .voice-btn { background: #ff6b6b; color: white; }
+        .voice-btn.listening { background: #ff4757; animation: pulse 1.5s infinite; }
+        .send-btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .typing-indicator {
+            display: none;
+            padding: 0.5rem 1rem;
+            background: white;
+            border-radius: 15px;
+            width: fit-content;
+            margin: 0 1rem 1rem 1rem;
+        }
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #999;
+            margin: 0 2px;
+            animation: typing 1.4s infinite;
+        }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+        .auto-speak-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+            padding: 8px 15px;
+            background: #f0f0f0;
+            border-radius: 30px;
+            width: fit-content;
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #667eea; }
+        input:checked + .slider:before { transform: translateX(26px); }
+        .back-link {
+            display: inline-block;
+            margin-top: 1rem;
+            color: white;
+            text-decoration: none;
+            background: rgba(255,255,255,0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div style="font-size: 1.5rem;">🧠 Cognitive Load Analyzer</div>
+        <div class="nav-links">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/study-timer">Study Timer</a>
+            <a href="/voice-chatbot" style="background:rgba(255,255,255,0.2);">AI Chatbot</a>
+            <a href="/report">Reports</a>
+            <a href="/about">About</a>
+            <a href="/logout" class="logout-btn">🚪 Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="auto-speak-toggle">
+            <label class="toggle-switch">
+                <input type="checkbox" id="autoSpeakToggle">
+                <span class="slider"></span>
+            </label>
+            <span>🔊 Auto-Speak (Bot automatically talks)</span>
+        </div>
+
+        <div class="chat-container">
+            <div class="chat-header">
+                <h2>🤖 AI Study Assistant</h2>
+                <p>💬 Type your question or 🎤 Click microphone to speak | 🔊 Bot can TALK!</p>
+            </div>
+            <div class="chat-messages" id="chatMessages">
+                <div class="message bot-message">
+                    <div class="message-content" id="welcomeMsg">👋 Hello! I'm your AI study assistant. Ask me anything - I can TALK too! Click the speaker button next to my messages to hear me speak. Or enable Auto-Speak above! 🎤💬</div>
+                    <button class="speak-btn" onclick="speakTextById('welcomeMsg')">🔊</button>
+                </div>
+            </div>
+            <div class="typing-indicator" id="typingIndicator">
+                <span></span><span></span><span></span>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="chatInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter') sendMessage()">
+                <button class="voice-btn" id="voiceBtn" onclick="startVoice()">🎤</button>
+                <button class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+        <a href="/dashboard" class="back-link">← Back to Dashboard</a>
+    </div>
+
+    <script>
+        let listening = false;
+        let autoSpeak = false;
+        let messageId = 0;
+
+        document.getElementById('autoSpeakToggle').addEventListener('change', function(e) {
+            autoSpeak = e.target.checked;
+            if(autoSpeak) {
+                const msg = document.createElement('div');
+                msg.className = 'message bot-message';
+                msg.innerHTML = `<div class="message-content">🔊 Auto-speak enabled! I will now speak my responses automatically.</div>`;
+                document.getElementById('chatMessages').appendChild(msg);
+                msg.scrollIntoView();
+            }
+        });
+
+        function speakText(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            utterance.pitch = 1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function speakTextById(elementId) {
+            const text = document.getElementById(elementId).innerText;
+            speakText(text);
+        }
+
+        function addMessage(message, isUser, msgId = null) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            const uniqueId = msgId || `msg_${Date.now()}_${Math.random()}`;
+            messageDiv.className = `message ${isUser ? 'user-message' : 'bot-message'}`;
+            messageDiv.innerHTML = `
+                <div class="message-content" id="${uniqueId}">${escapeHtml(message)}</div>
+                ${!isUser ? `<button class="speak-btn" onclick="speakTextById('${uniqueId}')">🔊</button>` : ''}
+            `;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            return uniqueId;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showTyping() {
+            document.getElementById('typingIndicator').style.display = 'block';
+        }
+
+        function hideTyping() {
+            document.getElementById('typingIndicator').style.display = 'none';
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addMessage(message, true);
+            input.value = '';
+            showTyping();
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+                const data = await response.json();
+                hideTyping();
+                const msgId = addMessage(data.response, false);
+
+                if (autoSpeak) {
+                    speakText(data.response);
+                }
+            } catch (error) {
+                hideTyping();
+                addMessage('Sorry, something went wrong. Please try again.', false);
+            }
+        }
+
+        async function startVoice() {
+            const voiceBtn = document.getElementById('voiceBtn');
+            if (listening) return;
+
+            voiceBtn.textContent = '⏺';
+            voiceBtn.classList.add('listening');
+            listening = true;
+
+            try {
+                const response = await fetch('/api/voice-input', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.text && !data.text.includes('Error') && !data.text.includes('No speech')) {
+                    document.getElementById('chatInput').value = data.text;
+                    sendMessage();
+                } else {
+                    alert('Could not recognize voice. Please type your message.');
+                }
+            } catch (error) {
+                alert('Microphone error. Please type your message.');
+            } finally {
+                voiceBtn.textContent = '🎤';
+                voiceBtn.classList.remove('listening');
+                listening = false;
+            }
+        }
+    </script>
+</body>
+</html>

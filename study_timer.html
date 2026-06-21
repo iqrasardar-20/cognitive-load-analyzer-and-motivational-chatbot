@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Timer - Cognitive Load Analyzer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .navbar {
+            background: rgba(26, 26, 46, 0.95);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .nav-links {
+            display: flex;
+            gap: 1rem;
+        }
+        .nav-links a, .logout-btn {
+            color: white;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+        .nav-links a:hover, .logout-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .timer-card {
+            background: white;
+            border-radius: 30px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .timer-display {
+            font-size: 4rem;
+            font-weight: bold;
+            font-family: monospace;
+            margin: 2rem 0;
+        }
+        .timer-controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 2rem;
+        }
+        .timer-btn {
+            padding: 12px 24px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-start { background: #28a745; color: white; }
+        .btn-pause { background: #ffc107; color: #333; }
+        .btn-reset { background: #dc3545; color: white; }
+        .timer-btn:hover { transform: scale(1.05); }
+        .study-form {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+        }
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1rem;
+        }
+        .save-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 1rem;
+            color: white;
+            text-decoration: none;
+            background: rgba(255,255,255,0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+        .subject-icon {
+            font-size: 1.2rem;
+            margin-right: 8px;
+        }
+        @media (max-width: 768px) {
+            .timer-display { font-size: 2.5rem; }
+            .container { padding: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div style="font-size: 1.5rem;">🧠 Cognitive Load Analyzer</div>
+        <div class="nav-links">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/study-timer" style="background:rgba(255,255,255,0.2);">Study Timer</a>
+            <a href="/voice-chatbot">AI Chatbot</a>
+            <a href="/report">Reports</a>
+            <a href="/about">About</a>
+            <a href="/logout" class="logout-btn">🚪 Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="timer-card">
+            <h2>⏱️ Study Timer</h2>
+            <div class="timer-display" id="timerDisplay">00:00:00</div>
+            <div class="timer-controls">
+                <button class="timer-btn btn-start" id="startBtn">▶ Start</button>
+                <button class="timer-btn btn-pause" id="pauseBtn">⏸ Pause</button>
+                <button class="timer-btn btn-reset" id="resetBtn">🔄 Reset</button>
+            </div>
+        </div>
+
+        <div class="study-form">
+            <h3>📝 Save Study Session</h3>
+            <form id="studyForm">
+                <div class="form-group">
+                    <label>📚 Select Subject:</label>
+                    <select id="subject" required>
+                        <option value="">-- Select Subject --</option>
+                        <option value="Programming for AI">🤖 Programming for AI</option>
+                        <option value="Database">🗄️ Database</option>
+                        <option value="Computer Network">🌐 Computer Network</option>
+                        <option value="Operating System">💻 Operating System</option>
+                        <option value="Probability and Statistics">📊 Probability and Statistics</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>🎯 Focus Score: <span id="focusValueDisplay">5</span>/10</label>
+                    <input type="range" id="focusScore" min="0" max="10" value="5" oninput="focusValueDisplay.innerText=this.value" style="width:100%">
+                </div>
+                <button type="submit" class="save-btn">💾 Save Session</button>
+            </form>
+        </div>
+        <a href="/dashboard" class="back-link">← Back to Dashboard</a>
+    </div>
+
+    <script>
+        let timerInterval = null;
+        let seconds = 0;
+
+        const timerDisplay = document.getElementById('timerDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function updateDisplay() {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = seconds % 60;
+            timerDisplay.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                seconds++;
+                updateDisplay();
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            seconds = 0;
+            updateDisplay();
+        }
+
+        startBtn.addEventListener('click', startTimer);
+        pauseBtn.addEventListener('click', pauseTimer);
+        resetBtn.addEventListener('click', resetTimer);
+
+        document.getElementById('studyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const durationMinutes = Math.floor(seconds / 60);
+            const subject = document.getElementById('subject').value;
+            const focusScore = parseInt(document.getElementById('focusScore').value);
+
+            if (!subject) {
+                alert('⚠️ Please select a subject!');
+                return;
+            }
+            if (durationMinutes === 0) {
+                alert('⚠️ Please study for at least 1 minute before saving!');
+                return;
+            }
+
+            const response = await fetch('/api/save-study-session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    duration: durationMinutes,
+                    subject: subject,
+                    focus_score: focusScore
+                })
+            });
+
+            if (response.ok) {
+                alert(`✅ Session saved!\n📚 Subject: ${subject}\n⏱️ Duration: ${durationMinutes} minutes\n🎯 Focus: ${focusScore}/10`);
+                resetTimer();
+                document.getElementById('subject').value = '';
+                document.getElementById('focusScore').value = '5';
+                document.getElementById('focusValueDisplay').innerText = '5';
+            } else {
+                alert('❌ Error saving session. Please try again.');
+            }
+        });
+
+        updateDisplay();
+    </script>
+</body>
+</html>
